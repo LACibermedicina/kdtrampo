@@ -12,12 +12,17 @@ REPO=https://github.com/LACibermedicina/kdtrampo.git
 [ "$(id -u)" = 0 ] || { echo "Rode como root (sudo)."; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1; }
 
-# 1. Node 18+
-if ! need node || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 18 ]; then
+# 1. Node 18+ instalado no sistema (o serviço roda com usuário próprio e não enxerga o node do nvm em /root)
+NODE=""
+for n in /usr/bin/node /usr/local/bin/node; do
+  if [ -x "$n" ] && [ "$($n -p 'process.versions.node.split(".")[0]')" -ge 18 ]; then NODE=$n; break; fi
+done
+if [ -z "$NODE" ]; then
   echo ">> Instalando Node.js 20"
   apt-get update -y && apt-get install -y ca-certificates curl gnupg
   curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
   apt-get install -y nodejs
+  NODE=/usr/bin/node
 fi
 need git || apt-get install -y git
 
@@ -56,7 +61,7 @@ After=network.target
 User=kdtrampo
 EnvironmentFile=$ENVF
 WorkingDirectory=$DIR
-ExecStart=$(command -v node) $DIR/server.js
+ExecStart=$NODE $DIR/server.js
 Restart=always
 RestartSec=3
 NoNewPrivileges=true
@@ -72,7 +77,7 @@ systemctl daemon-reload
 systemctl enable --now kdtrampo
 systemctl restart kdtrampo
 sleep 1
-curl -fsS "http://127.0.0.1:$PORT/saude" >/dev/null && echo ">> App no ar em 127.0.0.1:$PORT"
+if curl -fsS "http://127.0.0.1:$PORT/saude" >/dev/null; then echo ">> App no ar em 127.0.0.1:$PORT"; else echo "!! O app não subiu. Últimas linhas do log:"; journalctl -u kdtrampo -n 20 --no-pager; exit 1; fi
 
 # 5. Proxy reverso: kdtrampo.m3d.pro -> porta do app
 if need nginx; then
