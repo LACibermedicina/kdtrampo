@@ -94,7 +94,19 @@ server {
 EOF
   ln -sf "$CONF" /etc/nginx/sites-enabled/$DOMINIO
   nginx -t && systemctl reload nginx
-  if need certbot; then
+  sleep 1
+  if ! curl -fsS -H "Host: $DOMINIO" http://127.0.0.1/saude >/dev/null 2>&1; then
+    echo "!! O nginx local não está entregando $DOMINIO para o app (porta $PORT). Diagnóstico:"
+    echo "   App:        $(curl -fsS http://127.0.0.1:$PORT/saude 2>&1 || echo 'não responde')"
+    echo "   Porta 80:   $(ss -ltnpH '( sport = :80 )' | awk '{print $NF}' | sort -u | tr '\n' ' ')"
+    echo "   Pelo nginx: $(curl -s -o /dev/null -w '%{http_code}' -H "Host: $DOMINIO" http://127.0.0.1/saude)"
+    echo "   Blocos que podem capturar o domínio:"
+    nginx -T 2>/dev/null | grep -nE "server_name .*(_|\*\.m3d\.pro|default_server)|listen .*default_server" | sed 's/^/     /'
+    echo "   Corrija isso e rode: certbot --nginx $(for d in $DOMINIOS; do printf -- "-d %s " "$d"; done)"
+    SEM_CERT=1
+  fi
+  if [ -n "${SEM_CERT:-}" ]; then :
+  elif need certbot; then
     certbot --nginx $(for d in $DOMINIOS; do printf -- "-d %s " "$d"; done) --non-interactive --agree-tos --register-unsafely-without-email --redirect || echo "!! certbot falhou: rode 'certbot --nginx -d $DOMINIO' depois."
   else
     echo "!! certbot não encontrado. Para HTTPS: apt-get install -y certbot python3-certbot-nginx && certbot --nginx -d $DOMINIO"
