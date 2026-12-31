@@ -1,0 +1,10 @@
+{
+  "name": "kdtrampo",
+  "version": "1.0.0",
+  "description": "KD.trampo: previsão de alocação nas vagas do Mais Médicos (46º ciclo)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}

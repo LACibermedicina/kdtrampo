@@ -1,0 +1,20 @@
+name: deploy
+# Atualiza o servidor a cada push na main. Só roda se os segredos DEPLOY_HOST e DEPLOY_KEY existirem.
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HOST: ${{ secrets.DEPLOY_HOST }}
+      USER_: ${{ secrets.DEPLOY_USER || 'root' }}
+    steps:
+      - name: Atualizar servidor
+        if: env.HOST != ''
+        run: |
+          install -m 600 /dev/null key && printf '%s\n' "${{ secrets.DEPLOY_KEY }}" > key
+          ssh -i key -o StrictHostKeyChecking=accept-new "$USER_@$HOST" 'bash /opt/kdtrampo/deploy/update.sh'
+      - name: Sem segredos
+        if: env.HOST == ''
+        run: echo "Defina DEPLOY_HOST e DEPLOY_KEY em Settings > Secrets para publicar automaticamente."
